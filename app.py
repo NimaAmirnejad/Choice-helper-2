@@ -6,6 +6,10 @@ import time
 import data
 import scoring
 
+# If you want to embed a Gemini API key directly in this file (not recommended),
+# set it here. Only do this for trusted private use.
+GEMINI_API_KEY = "AIzaSyDAgqyVGmhHUALHxm79QCC4uXu3WX1Xn_o"
+
 try:
     import google.genai as genai
     GENAI_AVAILABLE = True
@@ -504,22 +508,29 @@ def render_ai_insights(profile, ranking):
     st.markdown("---")
     with st.expander("✨ AI-Powered Personal Insights", expanded=False):
         st.markdown("Let a language model translate your scores into a story about why your top platform fits you.")
-        needs_key = not st.secrets.get("GEMINI_API_KEY", "").strip()
+        needs_key = not (
+            st.secrets.get("GEMINI_API_KEY", "").strip()
+            or globals().get("GEMINI_API_KEY", "").strip()
+        )
         if needs_key:
             st.text_input("Paste your Gemini API key", type="password", key="api_key_input")
 
         if st.button("🧠 Generate my insight", type="primary", width="stretch"):
-            client = None
-            key = st.secrets.get("GEMINI_API_KEY", "").strip() or st.session_state.get("api_key_input", "").strip()
-            if GENAI_AVAILABLE and key:
+                    client = None
+                    key = (
+                        st.secrets.get("GEMINI_API_KEY", "").strip()
+                        or globals().get("GEMINI_API_KEY", "").strip()
+                        or st.session_state.get("api_key_input", "").strip()
+                    )
+        if GENAI_AVAILABLE and key:
                 try:
                     client = genai.Client(api_key=key)
                 except Exception as e:
                     st.error(f"Could not connect to Gemini: {e}")
 
-            if client is None:
+        if client is None:
                 st.warning("Add a valid Gemini API key to enable AI insights.")
-            else:
+        else:
                 with st.spinner("Writing your story…"):
                     top_name = ranking[0][1]
                     prompt = (
@@ -534,7 +545,7 @@ def render_ai_insights(profile, ranking):
                         f"Platform reasoning: {data.PLATFORMS[top_name].get('rationale', '')}\n\n"
                         "Write 2-3 friendly sentences explaining why this platform fits this user "
                         "based on their traits. Make it engaging, insightful and slightly playful. "
-                        "No markdown headers, just plain warm prose."
+                        "No markdown headers, just plain warm prose. IN PERSIAN LANGUAGE."
                     )
                     success = False
                     for model in GEMINI_MODELS:

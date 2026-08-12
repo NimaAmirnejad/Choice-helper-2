@@ -516,21 +516,22 @@ def render_ai_insights(profile, ranking):
             st.text_input("Paste your Gemini API key", type="password", key="api_key_input")
 
         if st.button("🧠 Generate my insight", type="primary", width="stretch"):
-                    client = None
-                    key = (
-                        st.secrets.get("GEMINI_API_KEY", "").strip()
-                        or globals().get("GEMINI_API_KEY", "").strip()
-                        or st.session_state.get("api_key_input", "").strip()
-                    )
-        if GENAI_AVAILABLE and key:
+            client = None
+            key = (
+                st.secrets.get("GEMINI_API_KEY", "").strip()
+                or globals().get("GEMINI_API_KEY", "").strip()
+                or st.session_state.get("api_key_input", "").strip()
+            )
+
+            if GENAI_AVAILABLE and key:
                 try:
                     client = genai.Client(api_key=key)
                 except Exception as e:
                     st.error(f"Could not connect to Gemini: {e}")
 
-        if client is None:
+            if client is None:
                 st.warning("Add a valid Gemini API key to enable AI insights.")
-        else:
+            else:
                 with st.spinner("Writing your story…"):
                     top_name = ranking[0][1]
                     prompt = (

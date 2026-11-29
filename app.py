@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import plotly.graph_objects as go
 import random
@@ -6,9 +7,9 @@ import time
 import data
 import scoring
 
-# If you want to embed a Gemini API key directly in this file (not recommended),
-# set it here. Only do this for trusted private use.
-GEMINI_API_KEY = "AIzaSyDAgqyVGmhHUALHxm79QCC4uXu3WX1Xn_o"
+# The Gemini API key is read from .streamlit/secrets.toml or the
+# GEMINI_API_KEY environment variable - see get_gemini_key() below.
+# Never hardcode it in this file.
 
 try:
     import google.genai as genai
@@ -16,6 +17,19 @@ try:
 except Exception:
     genai = None
     GENAI_AVAILABLE = False
+
+
+def get_gemini_key():
+    """Read the Gemini key from Streamlit secrets or the environment.
+
+    st.secrets raises when no secrets file exists yet (fresh clone),
+    so it must be guarded.
+    """
+    try:
+        from_secrets = st.secrets.get("GEMINI_API_KEY", "")
+    except Exception:
+        from_secrets = ""
+    return (from_secrets or os.environ.get("GEMINI_API_KEY", "")).strip()
 
 
 st.set_page_config(
@@ -366,7 +380,7 @@ def render_confetti():
 
 def render_result_hero(profile, ranking):
     top_name = ranking[0][1]
-    similarity = max(0.0, 100 - ranking[0][0])
+    similarity = scoring.similarity_percent(ranking[0][0], len(profile))
     arch = scoring.personality_archetype(profile)
     icon = PLATFORM_ICONS.get(top_name, "📱")
 
@@ -464,7 +478,7 @@ def render_trait_bars(profile):
 def render_platform_cards(ranking):
     medals = ["🥇", "🥈", "🥉"]
     for rank, (distance, name) in enumerate(ranking):
-        sim = max(0.0, 100 - distance)
+        sim = scoring.similarity_percent(distance)
         pc = PLATFORM_COLORS.get(name, "#a78bfa")
         icon = PLATFORM_ICONS.get(name, "📱")
         medal = medals[rank] if rank < 3 else f"#{rank + 1}"
@@ -508,20 +522,13 @@ def render_ai_insights(profile, ranking):
     st.markdown("---")
     with st.expander("✨ AI-Powered Personal Insights", expanded=False):
         st.markdown("Let a language model translate your scores into a story about why your top platform fits you.")
-        needs_key = not (
-            st.secrets.get("GEMINI_API_KEY", "").strip()
-            or globals().get("GEMINI_API_KEY", "").strip()
-        )
+        needs_key = not get_gemini_key()
         if needs_key:
             st.text_input("Paste your Gemini API key", type="password", key="api_key_input")
 
         if st.button("🧠 Generate my insight", type="primary", width="stretch"):
             client = None
-            key = (
-                st.secrets.get("GEMINI_API_KEY", "").strip()
-                or globals().get("GEMINI_API_KEY", "").strip()
-                or st.session_state.get("api_key_input", "").strip()
-            )
+            key = get_gemini_key() or st.session_state.get("api_key_input", "").strip()
 
             if GENAI_AVAILABLE and key:
                 try:
